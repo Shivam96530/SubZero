@@ -2,7 +2,7 @@
 agent.py — The Subscription Manager Agent (T4)
 Autonomous Plan-Act Loop with Real Tool Execution & Session Memory.
 Primary Engine: Groq (openai/gpt-oss-120b)
-Fallback Engine: Google Gemini (gemini-2.0-flash)
+Fallback Engine: Google Gemini (gemini-3.6-flash)
 """
 
 import json
@@ -80,7 +80,7 @@ class SubscriptionAgent:
     def _setup_gemini(self, model: str | None = None):
         """Configure client for Google Gemini fallback."""
         self.provider = "Google Gemini"
-        self.model = model or "gemini-2.0-flash"
+        self.model = model or "gemini-3.6-flash"
         self.client = OpenAI(
             base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
             api_key=self.gemini_key
