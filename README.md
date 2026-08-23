@@ -36,7 +36,7 @@ returning HTTP 410 and 404 errors despite valid authentication. Rather than
 treating this as a blocker, I re-architected the provider layer to auto-detect
 API key prefixes (`gsk_`, `AIza`) and route to Groq's LPU inference engine
 (`openai/gpt-oss-120b`) as the primary backend with Google Gemini
-(`gemini-2.0-flash`) as a hot-standby fallback. This migration reduced average
+(`gemini-3.6-flash`) as a hot-standby fallback. This migration reduced average
 step latency from ~2.1 s to under 1.0 s and introduced zero additional SDK
 dependencies — both providers are accessed through the standard OpenAI Python
 client. Provider selection is now controlled entirely through the `.env`

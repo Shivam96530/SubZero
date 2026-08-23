@@ -73,7 +73,7 @@ Existing tools (Rocket Money, Cleo, CRED) are **full mobile applications** requi
 | Priority | Provider | Model | Key Prefix |
 |----------|----------------|----------------------------|----------------------|
 | 1 | Groq | `openai/gpt-oss-120b` | `gsk_` |
-| 2 | Google Gemini | `gemini-2.0-flash` | `AIza` |
+| 2 | Google Gemini | `gemini-3.6-flash` | `AIza` |
 
 - Auto-detection via key prefix at startup. The agent connects to whichever provider's key is present in the `.env` file.
 - Runtime failover: if the primary provider returns an error mid-session, the agent automatically retries with the standby provider within the same turn.
@@ -163,7 +163,7 @@ A single-viewport, full-bleed video-background landing page built with static HT
 
 ## 9. One Honest Failure & Architectural Resilience
 
-During development, the GitHub Models inference endpoint (`models.inference.ai.azure.com` and `models.github.ai`) entered a scheduled retirement brownout, returning HTTP 410 and 404 errors despite valid GitHub authentication. Rather than treating this as a blocker, I re-architected the provider layer to auto-detect API key prefixes and route to Groq's LPU inference engine (`openai/gpt-oss-120b`) as the primary backend with Google Gemini (`gemini-2.0-flash`) as a hot-standby fallback. This migration reduced average step latency from ~2.1 s to under 1.0 s, eliminated all dependency on the deprecated Azure endpoint, and introduced zero additional SDK dependencies — both providers are accessed through the standard OpenAI Python client. Provider selection is now controlled entirely through the `.env` configuration file without any code changes.
+During development, the GitHub Models inference endpoint (`models.inference.ai.azure.com` and `models.github.ai`) entered a scheduled retirement brownout, returning HTTP 410 and 404 errors despite valid GitHub authentication. Rather than treating this as a blocker, I re-architected the provider layer to auto-detect API key prefixes and route to Groq's LPU inference engine (`openai/gpt-oss-120b`) as the primary backend with Google Gemini (`gemini-3.6-flash`) as a hot-standby fallback. This migration reduced average step latency from ~2.1 s to under 1.0 s, eliminated all dependency on the deprecated Azure endpoint, and introduced zero additional SDK dependencies — both providers are accessed through the standard OpenAI Python client. Provider selection is now controlled entirely through the `.env` configuration file without any code changes.
 
 ---
 
