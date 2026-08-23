@@ -1,6 +1,8 @@
 # SubZero — AI Subscription Manager Agent
 
-**CSE476 · CA1 Project 1 · Topic T4 · Solo · August 2025**
+**🔗 Live Demo: [subzero-agent.onrender.com](https://subzero-agent.onrender.com)**
+
+**CSE476 · CA1 Project 1 · Topic T4 · Solo**
 
 ---
 
