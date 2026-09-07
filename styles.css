@@ -616,6 +616,12 @@ input { font: inherit; }
   font-size: 24px;
 }
 
+.chat-welcome-icon img {
+  width: 32px;
+  height: 32px;
+  display: block;
+}
+
 .chat-welcome-title {
   font-size: 24px;
   font-weight: 600;

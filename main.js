@@ -117,7 +117,7 @@
           await fetch("/api/reset", { method: "POST" });
           messagesEl.innerHTML = `
             <div class="chat-welcome">
-              <div class="chat-welcome-icon"><i class="fa-solid fa-sparkles"></i></div>
+              <div class="chat-welcome-icon"><img src="assets/logo.svg" alt="SubZero Logo" width="32" height="32" /></div>
               <h2 class="chat-welcome-title">Conversation cleared</h2>
               <p class="chat-welcome-desc">Fresh session started. Your subscription list has been reset.</p>
             </div>`;
