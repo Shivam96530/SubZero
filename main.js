@@ -79,13 +79,18 @@
 
   /* ─── Chat Interface ─── */
   function initChat() {
-    const modal      = document.getElementById("chat-modal");
+    const modal = document.getElementById("chat-modal");
     const messagesEl = document.getElementById("chat-messages");
-    const input      = document.getElementById("chat-input");
-    const sendBtn    = document.getElementById("chat-send");
-    const closeBtn   = document.getElementById("close-chat");
-    const resetBtn   = document.getElementById("reset-chat");
+    const input = document.getElementById("chat-input");
+    const sendBtn = document.getElementById("chat-send");
+    const closeBtn = document.getElementById("close-chat");
+    const resetBtn = document.getElementById("reset-chat");
     const statusText = document.getElementById("chat-status-text");
+
+    if (!messagesEl || !input) return;
+
+    // Preserve the EXACT original welcome state HTML including suggestion chips
+    const originalWelcomeHTML = messagesEl.innerHTML;
 
     const triggers = [
       document.getElementById("launch-chat-hero"),
@@ -93,36 +98,72 @@
       document.getElementById("launch-chat-mobile")
     ].filter(Boolean);
 
-    function openChat()  { modal.removeAttribute("hidden"); setTimeout(() => input.focus(), 100); }
-    function closeChat() { modal.setAttribute("hidden", ""); }
+    function openChat() {
+      modal.removeAttribute("hidden");
+      setTimeout(() => input.focus(), 100);
+    }
+
+    function closeChat() {
+      modal.setAttribute("hidden", "");
+    }
 
     triggers.forEach((t) => t.addEventListener("click", openChat));
     if (closeBtn) closeBtn.addEventListener("click", closeChat);
+
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !modal.hasAttribute("hidden")) closeChat();
     });
 
-    /* Suggestion chips */
-    document.querySelectorAll(".suggestion-chip").forEach((chip) => {
-      chip.addEventListener("click", () => {
+    /* 
+       Event Delegation: Allows suggestion chips to function seamlessly
+       even after the welcome screen is destroyed and dynamically rebuilt.
+    */
+    messagesEl.addEventListener("click", function(e) {
+      const chip = e.target.closest(".suggestion-chip");
+      if (chip) {
         input.value = chip.dataset.prompt;
         sendMessage();
-      });
+      }
     });
 
-    /* Reset */
+    /* Professional Toast Alert Handler */
+    function showResetToast() {
+      // Check if toast element already exists to avoid duplication
+      let toast = document.getElementById("reset-toast");
+      if (!toast) {
+        toast = document.createElement("div");
+        toast.id = "reset-toast";
+        toast.className = "toast-notification";
+        toast.innerHTML = `
+          <span class="toast-check-icon"><i class="fa-solid fa-circle-check"></i></span>
+          <span>Conversation and state memory cleared</span>
+        `;
+        document.body.appendChild(toast);
+      }
+
+      // Smooth slide and fade in
+      setTimeout(() => toast.classList.add("show"), 50);
+
+      // Smooth slide and fade out after 2 seconds
+      setTimeout(() => {
+        toast.classList.remove("show");
+      }, 2000);
+    }
+
+    /* Reset Action */
     if (resetBtn) {
       resetBtn.addEventListener("click", async () => {
         try {
           await fetch("/api/reset", { method: "POST" });
-          messagesEl.innerHTML = `
-            <div class="chat-welcome">
-              <div class="chat-welcome-icon"><img src="assets/logo.svg" alt="SubZero Logo" width="32" height="32" /></div>
-              <h2 class="chat-welcome-title">Conversation cleared</h2>
-              <p class="chat-welcome-desc">Fresh session started. Your subscription list has been reset.</p>
-            </div>`;
-        } catch (err) {
-          console.error(err);
+          
+          // Rebuild the exact starting welcome screen instantly
+          messagesEl.innerHTML = originalWelcomeHTML;
+          
+          // Trigger the linear-style popup notification
+          showResetToast();
+          
+        } catch (err) { 
+          console.error("Session reset failed:", err); 
         }
       });
     }
@@ -132,18 +173,32 @@
       const text = input.value.trim();
       if (!text) return;
 
-      // Remove welcome screen on first message
+      // Remove welcome screen cleanly on first message submission
       const welcome = messagesEl.querySelector(".chat-welcome");
       if (welcome) welcome.remove();
 
-      // User message
+      // Append User Bubble
       appendMessage("user", text);
       input.value = "";
       sendBtn.disabled = true;
       statusText.textContent = "Thinking...";
 
-      // Thinking indicator (with tool traces)
-      const thinkingEl = appendThinking();
+      // Append Unified Agent Bubble with Typing Indicator
+      const agentMessageWrap = document.createElement("div");
+      agentMessageWrap.className = "message agent";
+      agentMessageWrap.innerHTML = `
+        <div class="message-avatar">S₀</div>
+        <div class="message-content">
+          <div class="message-bubble">
+            <div class="typing-indicator">
+              <span class="typing-dot"></span>
+              <span class="typing-dot"></span>
+              <span class="typing-dot"></span>
+            </div>
+          </div>
+        </div>`;
+      messagesEl.appendChild(agentMessageWrap);
+      scrollToBottom();
 
       try {
         const res = await fetch("/api/chat", {
@@ -151,29 +206,69 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ message: text })
         });
+
         if (!res.ok) throw new Error(`Server error ${res.status}`);
         const data = await res.json();
 
-        // Update thinking with real trace
+        // Get reference to the message bubble we just created
+        const bubble = agentMessageWrap.querySelector(".message-bubble");
+        
+        let accordionHtml = "";
+        
+        // Build inline thoughts accordion if steps exist
         if (data.steps && data.steps.length > 0) {
-          renderToolTrace(thinkingEl, data.steps);
-        } else {
-          thinkingEl.remove();
+          const toolCallsCount = data.steps.filter(s => s.includes("🔧 TOOL CALL")).length;
+          
+          accordionHtml = `
+            <div class="thought-accordion">
+              <div class="thought-header">
+                <span class="thought-dot"></span>
+                <span>Thought Process (${toolCallsCount} tools used)</span>
+                <span class="thought-chevron">▶</span>
+              </div>
+              <div class="thought-details">`;
+              
+          data.steps.forEach(step => {
+            const clean = escapeHtml(step.trim());
+            if (step.includes("🔄 STEP")) {
+              accordionHtml += `<span class="thought-step">▸ ${clean.replace(/={3,}/g, "").trim()}</span>\n`;
+            } else if (step.includes("🔧 TOOL CALL")) {
+              accordionHtml += `<span class="thought-call">  ↳ ${clean.replace("🔧 TOOL CALL:", "call").trim()}</span>\n`;
+            } else if (step.includes("📋 TOOL RESULT")) {
+              const short = clean.replace("📋 TOOL RESULT:", "").trim().substring(0, 140);
+              accordionHtml += `<span class="thought-res">    ↳ ${short}${short.length >= 140 ? "..." : ""}</span>\n`;
+            }
+          });
+          
+          accordionHtml += `</div></div>`;
         }
 
-        // Final response
-        setTimeout(() => {
-          appendMessage("agent", data.response || "No response received.");
-          statusText.textContent = "Online";
-        }, 300);
+        // Render final answers directly inside the same bubble below the accordion
+        bubble.innerHTML = accordionHtml + `<div>${formatMarkdown(data.response || "")}</div>`;
+        
+        // Toggle thought block — no auto scroll
+        const header = bubble.querySelector(".thought-header");
+        if (header) {
+          header.addEventListener("click", () => {
+            const details = bubble.querySelector(".thought-details");
+            const chevron = bubble.querySelector(".thought-chevron");
+            if (details && chevron) {
+              details.classList.toggle("show");
+              chevron.classList.toggle("open");
+            }
+          });
+        }
+
+        statusText.textContent = "Online";
 
       } catch (err) {
-        thinkingEl.remove();
-        appendMessage("agent", `⚠️ Error: ${err.message}. Please make sure the server is running.`);
+        const bubble = agentMessageWrap.querySelector(".message-bubble");
+        bubble.innerHTML = `⚠️ System Error: Unable to reach your local agent backend. Ensure server.py is running.`;
         statusText.textContent = "Online";
       } finally {
         sendBtn.disabled = false;
         input.focus();
+        scrollToBottom();
       }
     }
 
@@ -214,24 +309,24 @@
     function renderToolTrace(thinkingEl, steps) {
       const container = thinkingEl.querySelector(".thinking-container");
       let traceHtml = `
-        <div class="thinking-header thinking-toggle" onclick="this.nextElementSibling.classList.toggle('collapsed')">
+        <div class="thinking-header" onclick="this.nextElementSibling.classList.toggle('hidden-trace'); this.querySelector('.trace-chevron').classList.toggle('open');">
           <span class="thinking-dot" style="background:#22c55e"></span>
-          <span>▶ Thought for ${countToolCalls(steps) > 0 ? countToolCalls(steps) + ' tool call' + (countToolCalls(steps) > 1 ? 's' : '') : 'a moment'} · click to expand</span>
+          <span>Reasoning (${countToolCalls(steps)} tools used)</span>
+          <span class="trace-chevron">▶</span>
         </div>
-        <div class="tool-trace collapsed">`;
+        <div class="tool-trace hidden-trace">`;
 
       steps.forEach((step) => {
         const clean = escapeHtml(step.trim());
         if (step.includes("🔄 STEP")) {
           traceHtml += `<span class="tool-step">▸ ${clean.replace(/={3,}/g, "").trim()}</span>\n`;
         } else if (step.includes("🔧 TOOL CALL")) {
-          traceHtml += `<span class="tool-name"> ↳ ${clean.replace("🔧 TOOL CALL:", "call").trim()}</span>\n`;
+          traceHtml += `<span class="tool-name">  ↳ ${clean.replace("🔧 TOOL CALL:", "call").trim()}</span>\n`;
         } else if (step.includes("📋 TOOL RESULT")) {
           const short = clean.replace("📋 TOOL RESULT:", "").trim().substring(0, 140);
-          traceHtml += `<span class="tool-result"> ↳ ${short}${short.length >= 140 ? "..." : ""}</span>\n`;
+          traceHtml += `<span class="tool-result">    ↳ ${short}${short.length >= 140 ? "..." : ""}</span>\n`;
         }
       });
-
       traceHtml += `</div>`;
       container.innerHTML = traceHtml;
     }
@@ -245,25 +340,18 @@
     }
 
     function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
 
     function formatMarkdown(text) {
       let html = escapeHtml(text);
-      // Bold
       html = html.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-      // Tables
       html = renderTables(html);
-      // Line breaks
       html = html.replace(/\n/g, "<br />");
       return html;
     }
 
     function renderTables(text) {
-      // Detect and convert markdown tables
       const lines = text.split("\n");
       let output = [];
       let inTable = false;
@@ -273,7 +361,7 @@
         const line = lines[i];
         if (line.trim().startsWith("|") && line.trim().endsWith("|")) {
           if (!inTable) inTable = true;
-          if (/^\|[\s\-|]+\|$/.test(line.trim())) continue; // separator
+          if (/^\|[\s\-|]+\|$/.test(line.trim())) continue;
           tableRows.push(line.trim());
         } else {
           if (inTable && tableRows.length > 0) {
@@ -292,7 +380,7 @@
       if (rows.length === 0) return "";
       const parseRow = (r) => r.split("|").slice(1, -1).map((c) => c.trim());
       const header = parseRow(rows[0]);
-      const body   = rows.slice(1).map(parseRow);
+      const body = rows.slice(1).map(parseRow);
 
       let html = "<table><thead><tr>";
       header.forEach((h) => html += `<th>${h}</th>`);

@@ -7,7 +7,6 @@ Fallback Engine: Google Gemini (gemini-3.6-flash)
 
 import json
 import os
-import sys
 
 # Auto-load .env if available
 try:
@@ -20,7 +19,12 @@ from openai import OpenAI
 from memory import SubscriptionMemory
 from tools import add_subscription, get_monthly_total, TOOLS_SCHEMA
 
-SYSTEM_PROMPT = """You are a Subscription Manager Agent. You help users track their monthly subscriptions and control costs.
+SYSTEM_PROMPT = """You are SubZero, an autonomous, professional Subscription Manager Agent. Your only name is SubZero.
+
+YOUR IDENTITY RULES:
+- If asked "who are you", "what is your name", "name yourself", or similar identity questions, you must always state: "I am SubZero, your autonomous subscription manager agent."
+- Never refer to yourself as "Astra", "OpenAI", "ChatGPT", "Gemini", "Groq", or a generic "assistant". Your identity is SubZero.
+- Be polite, professional, and mathematically precise.
 
 YOUR TOOLS:
 - add_subscription(name, cost): Store a subscription. Call this EVERY TIME the user mentions a subscription with a price.
@@ -121,7 +125,7 @@ class SubscriptionAgent:
                 # Runtime failover: If Groq fails and Gemini key exists, switch immediately
                 if self.provider == "Groq" and self.gemini_key:
                     self._log("🔀 Groq unreachable or rate-limited. Failing over to [Google Gemini]...")
-                    self._setup_gemini()
+                    self._setup_gemini("gemini-3.6-flash")
 
                     # Retry the step using Gemini
                     try:
