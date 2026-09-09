@@ -6,6 +6,15 @@
 
 ---
 
+## Model Architecture & Provider Synchronisation
+
+SubZero operates with explicit provider and model alignment across code, configuration, and documentation:
+
+- **Primary Provider**: **Groq** (`openai/gpt-oss-120b`) — Activated via `GROQ_API_KEY` (`gsk_...`). Provides ultra-fast LPU inference with average step latency < 1.0s.
+- **Fallback Provider**: **Google Gemini** (`gemini-3.6-flash`) — Activated via `GEMINI_API_KEY` (`AIza...`) as a hot-standby runtime fallback if Groq is unreachable or rate-limited.
+
+---
+
 ## Tools
 
 SubZero operates through two real Python functions exposed via OpenAI-compatible
